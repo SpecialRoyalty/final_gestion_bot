@@ -1,3 +1,57 @@
+## Version 23 — diagnostic des accès dormants et relances manuelles
+
+### Parcours administrateur
+
+**Administration ou Statistiques → Accès dormants / VIP → Lancer un diagnostic.**
+
+Ce bouton prépare une vérification en arrière-plan des accès actifs aux groupes classiques, 24 h/24 et VIP. Le bot consulte `getChatMember` pour chaque couple personne/groupe. Il distingue les présents confirmés, absents confirmés, bannis dans Telegram, présences inconnues, accès devenus invalides et groupes indisponibles. **Actualiser** affiche la progression et les résultats, avec une pagination des groupes. Le diagnostic n’envoie aucun message aux membres.
+
+Le compteur « accès actifs » est un nombre de droits par groupe, pas un nombre de personnes : une même personne peut avoir plusieurs droits. Les statistiques affichent maintenant aussi les personnes distinctes concernées. Les présences historiques enregistrées et les entrées/sorties sur sept jours ne suffisent pas à calculer les dormants ; le nouveau contrôle fournit une observation Telegram datée. Il ne permet pas de savoir si un message privé a été lu.
+
+Après la vérification, **Relancer les N personnes** déclenche explicitement la campagne. Seuls les comptes dont l’accès reste actif, la présence est confirmée absente et la conversation privée est connue sont sélectionnés. Les bannissements, expirations, révocations, groupes indisponibles et blocages privés sont exclus. Un second contrôle de présence intervient avant l’envoi : un membre ayant rejoint entre-temps ne reçoit pas le rappel.
+
+Chaque personne reçoit un seul message traduit avec les boutons de ses groupes, au maximum une relance manuelle par 24 heures. Le message indique que les accès sont déjà acquis, sans paiement ni nouvelles invitations, et rappelle que les horaires et le locker restent applicables. Un groupe fermé n’est pas présenté comme ouvert. Aucun membre n’est ajouté de force et aucun bannissement Telegram n’est levé par ce parcours.
+
+Les doubles clics sont sans effet supplémentaire. Un nouveau diagnostic ne déclenche pas de nouveaux envois. Il faut cliquer sur son bouton de relance. Les notifications automatiques initiales de déblocage de la version 21 restent en place ; cette nouvelle relance est distincte et exclusivement manuelle.
+
+### Paiements et VIP
+
+**Accès dormants / VIP → Vérifier les accès payés** examine le dernier paiement validé par administrateur pour chaque personne/groupe :
+
+- accès actif : le contrôle de présence et la relance couvrent ce membre, y compris les VIP ;
+- aucun accès enregistré : fiche de réparation possible ;
+- période payée terminée : expiration normale, sans réparation automatique ;
+- accès révoqué, compte banni, groupe indisponible, dates incohérentes : examen manuel ;
+- paiement non validé ou en conflit : vérifier la réception réelle et sa validation, sans accorder un accès à partir d’une simple capture.
+
+Le bouton **Rétablir cet accès et prévenir** est réservé aux propriétaires configurés dans `OWNER_IDS`. Il ne répare qu’un accès réellement absent pour un paiement validé encore valable, après relecture de l’état et contrôle d’un éventuel bannissement Telegram. Les paiements approuvés plus récents ont priorité. Pour un abonnement mensuel, la fin reste la validation d’origine + 30 jours : aucun nouveau mois gratuit n’est ajouté. La réparation et sa notification sont enregistrées transactionnellement, avec audit ; le double clic ne crée ni second accès ni second message. Les accès révoqués ne sont jamais réactivés par ce bouton.
+
+### Exécution et suivi
+
+Le diagnostic et la campagne utilisent le worker de fond existant : pas de nouvelle connexion permanente PostgreSQL, pas de série d’appels Telegram dans le panneau de diagnostic. Une vérification réseau par étape et au plus un rappel par seconde, avec le budget d’arrière-plan partagé. Les `retry_after` Telegram sont respectés. Une erreur de présence ne devient jamais une absence supposée.
+
+Les états de diffusion sont visibles dans le diagnostic : en attente, en cours, envoyées, ignorées après vérification, non joignables, en échec ou livraison non confirmée. Un redémarrage ne répète pas un envoi dont le résultat est incertain. Une réponse perdue après l’appel `sendMessage` peut correspondre à un message livré ; aucune nouvelle tentative automatique n’est faite dans ce cas. Le délai de 24 heures reste appliqué.
+
+### Déploiement et validation
+
+Installer l’application complète, conserver la base, et redéployer **un seul replica**. La migration embarquée `010_engagement.sql` ajoute les diagnostics, destinataires et limites de relance. Les neuf migrations précédentes restent inchangées. Aucun nouveau paramètre n’est requis.
+
+299 tests exécutés : 293 réussis, 6 intégrations PostgreSQL réseau ignorées. Dix scénarios SQL également vérifiés sur PostgreSQL 16.2 local, dont le diagnostic, le rappel unique et la réparation de l’accès payé. Les appels Telegram sont simulés. Aucune campagne n’a été déclenchée et aucun accès réel n’a été modifié depuis cet environnement.
+
+---
+
+## Version 22 — image du portail refusée par Telegram
+
+Une erreur explicite `400 wrong file identifier/HTTP URL specified` concernant l’image du portail déclenche désormais une publication de secours avec le texte et les boutons. La référence refusée est conservée dans les réglages mais n’est plus réessayée à chaque cycle. Un avertissement dans la fiche du portail invite à renvoyer une photo ; la vérification de configuration signale l’image à corriger.
+
+L’envoi d’une nouvelle photo réactive la tentative avec cette photo. Les délais réseau, limitations et erreurs de permissions ne sont pas interprétés comme une image invalide. Si un ancien message photo doit devenir un message texte, le nouveau message est publié avant de mettre la suppression de l’ancien en file. Les erreurs réelles de publication restent affichées.
+
+Aucune nouvelle migration. Remplacer l’application complète et redéployer pour obtenir cette protection. Renvoyer une image acceptée par Telegram suffit à corriger immédiatement la configuration existante ; le log seul ne permet pas de déterminer pourquoi l’ancienne référence était refusée.
+
+Validation : 277 tests exécutés, 271 réussis et 6 intégrations PostgreSQL réseau ignorées. Telegram simulé ; aucune modification du portail réel effectuée depuis cet environnement.
+
+---
+
 ## Version 21 — notifications des accès débloqués
 
 Les objectifs d’invitations atteints débloquent désormais l’accès en arrière-plan, sans attendre une visite ou un rafraîchissement du panneau. Un message privé traduit annonce le groupe et propose **Retrouver mon accès**. Le bouton ouvre la page du groupe dans le bot, qui produit le lien d’accès approprié. Le message ne prétend pas que le groupe est ouvert : les horaires et le locker restent applicables.
