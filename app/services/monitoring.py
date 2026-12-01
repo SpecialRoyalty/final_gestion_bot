@@ -214,6 +214,9 @@ class Monitoring:
                f'Invitations validées (total) : {count("SELECT COUNT(*) AS n FROM referrals WHERE valid=1")}',
                f'Invitations en attente : {count("SELECT COUNT(*) AS n FROM referrals WHERE valid=0 AND present=1")}',
                f'Accès actifs maintenant : {count("SELECT COUNT(*) AS n FROM access a LEFT JOIN users u ON u.id=a.uid WHERE a.revoked=0 AND (a.expires IS NULL OR a.expires>?) AND COALESCE(u.banned,0)=0 AND COALESCE(u.permanent,0)=0",(now,))}']
+        people=count('SELECT COUNT(DISTINCT a.uid) AS n FROM access a LEFT JOIN users u ON u.id=a.uid WHERE a.revoked=0 AND (a.expires IS NULL OR a.expires>?) AND COALESCE(u.banned,0)=0 AND COALESCE(u.permanent,0)=0',(now,))
+        lines.append(f'Personnes distinctes avec un accès actif enregistré : {people}')
+        lines.append('Un accès est un droit pour un groupe ; ce total ne mesure pas la présence réelle.')
         lines.append('Signalements en attente : '+str(count("SELECT COUNT(*) AS n FROM bug_tickets WHERE status='pending'")))
         lines.append('Crédits de bugs attribués (distincts des invitations) : '+str(5*count("SELECT COUNT(*) AS n FROM bug_tickets WHERE status='approved'")))
         validated=count("SELECT COUNT(*) AS n FROM metric_events WHERE kind='referral_valid' AND created>=?",(since,))
@@ -242,7 +245,7 @@ class Monitoring:
             if g['locker'] and not g['opened']: advice.append('Locker actif : consulter les contrôles pour comparer le seuil au nombre réel de membres.')
             lines.extend('💡 '+a for a in advice)
         if late: lines.append('\n💡 Traiter les paiements en attente de plus de 24 h avant d’augmenter la promotion.')
-        rows=[[button('24 h','stats:1'),button('7 jours','stats:7'),button('30 jours','stats:30')]]
+        rows=[[button('🔎 Diagnostiquer les accès dormants / VIP','engagement')],[button('24 h','stats:1'),button('7 jours','stats:7'),button('30 jours','stats:30')]]
         if pages>1: rows.append([button('◀️',f'stats:{days}:{max(0,page-1)}'),button(f'{page+1}/{pages} ▶️',f'stats:{days}:{min(pages-1,page+1)}')])
         rows += [[button('🔄 Actualiser',f'stats:{days}:{page}'),button('⬅️ Administration','admin')]]
         self.screen(uid,'\n'.join(lines),rows)

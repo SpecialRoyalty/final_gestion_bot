@@ -14,7 +14,7 @@ class Readiness:
         if role=='unset': return checks
         add('Texte du portail' if role=='portal' else 'Description',g['description'].strip(),'edit:'+gid+':description')
         if role=='portal':
-            add('Image du portail',self.db.setting('portal_photo:'+gid),'portalphoto:'+gid)
+            add('Image du portail',self.db.setting('portal_photo:'+gid) and not self.db.setting('portal_photo_error:'+gid),'portalphoto:'+gid)
         if role in ('chat','always'):
             add('Objectif d’invitations',g['goal']>0,'edit:'+gid+':goal')
         if role in ('chat','free'):

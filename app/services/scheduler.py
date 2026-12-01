@@ -35,6 +35,12 @@ class Scheduler:
             old=None
         if photo and len(text.encode('utf-16-le'))//2>1024:
             raise ValueError('Texte du portail trop long pour accompagner une image ; raccourcis-le.')
+        retired=None
+        if old and not photo:
+            previous=json.loads(old['body'])
+            if len(previous)>2 and previous[2]:
+                # A photo message cannot be turned into a text message with editMessageText.
+                retired=old;old=None
         args=dict(chat_id=g['chat'],reply_markup=keyboard(*rows))
         if old:
             oldbody=json.loads(old['body']); oldphoto=oldbody[2] if len(oldbody)>2 else None
@@ -57,6 +63,7 @@ class Scheduler:
         else: sent=self.api.call('sendMessage',text=text,**args)
         self.db.run('INSERT INTO notices(gid,kind,mid,body) VALUES (?,?,?,?) ON CONFLICT(gid,kind) DO UPDATE SET mid=excluded.mid,body=excluded.body',
                     (g['id'],kind,sent['message_id'],body))
+        if retired:self.enqueue('deleteMessage',dict(chat_id=g['chat'],message_id=retired['mid']))
         self.db.set(prefix+':verified',time.time()); self.db.set(prefix+':changed',time.time())
 
     def publish_portal(self,g,force=False):
@@ -66,8 +73,24 @@ class Scheduler:
 
         rows=[[button('👤 Découvrir les groupes',url=self.deep())]]
 
+        photo=self.db.setting('portal_photo:'+g['id']) or None
+        if photo and self.db.setting('portal_photo_rejected:'+g['id'])==photo:photo=None
         try:
-            self.notice(g,'portal',text,rows,force=force,photo=self.db.setting('portal_photo:'+g['id']) or None)
+            try:
+                self.notice(g,'portal',text,rows,force=force,photo=photo)
+            except APIError as error:
+                invalid_photo=error.code==400 and any(part in str(error).lower() for part in (
+                    'wrong file identifier','wrong remote file identifier','wrong file_id',
+                    'http url specified','failed to get http url content','wrong type of the web page content'))
+                if not photo or not invalid_photo:raise
+                if self.db.setting('portal_photo:'+g['id'])==photo:
+                    self.db.set('portal_photo_rejected:'+g['id'],photo)
+                    self.db.set('portal_photo_error:'+g['id'],'Image refusée par Telegram. Renvoie une nouvelle photo directement à ce bot via « Image du portail ». Le texte et les boutons peuvent être publiés sans image.')
+                self.notice(g,'portal',text,rows,force=force,photo=None)
+            else:
+                if photo and self.db.setting('portal_photo:'+g['id'])==photo:
+                    self.db.set('portal_photo_rejected:'+g['id'],'')
+                    self.db.set('portal_photo_error:'+g['id'],'')
         except Exception as error:
             from app.services.monitoring import safe_error
             message='Publication impossible : '+safe_error(error)
@@ -98,6 +121,11 @@ class Scheduler:
                 if '_activity' in payload:
                     self.perform_activity_job(job,payload)
                     continue
+                repaired=payload.pop('_payment_repair',None)
+                if repaired:
+                    order=self.db.one('SELECT * FROM manual_orders WHERE id=?',(repaired,))
+                    if not order or order['uid']!=recipient or self.payment_access_issue(order)[0]!='active':
+                        self.db.run('DELETE FROM jobs WHERE id=?',(job['id'],));continue
                 unlock=payload.pop('_unlock',None)
                 if unlock and not self.unlock_delivery_valid(recipient,unlock):
                     self.db.run('DELETE FROM jobs WHERE id=?',(job['id'],));continue

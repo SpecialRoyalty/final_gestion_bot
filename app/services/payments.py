@@ -90,6 +90,7 @@ class ManualPayments:
             suffix='' if self.db.sqlite else ' FOR UPDATE'
             o=self.db.one('SELECT * FROM manual_orders WHERE id=?'+suffix,(oid,))
             if not o or o['status']!='review': return
+            self.lock_inviter(o['uid'])
             g=self.group(o['gid']); status='rejected'
             if approve:
                 if not g or not g['enabled'] or not allows(g['role'],'prices') or self.user(o['uid'])['banned'] or self.entitled(o['uid'],g):

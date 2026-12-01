@@ -137,10 +137,12 @@ def run_background(url,token,owners,tz,support,me,stop,kind):
         if kind=='portal':
             db.run("UPDATE portal_recipients SET state='uncertain' WHERE state='sending'")
             db.run("UPDATE feature_notifications SET state='uncertain' WHERE state='sending'")
+            db.run("UPDATE engagement_recipients SET state='uncertain' WHERE state='sending'")
         while not stop.is_set():
             try:
                 if kind=='jobs':app.jobs()
                 elif kind=='portal':
+                    app.engagement_step()
                     app.feature_notification_step()
                     app.portal_move_step()
                 else:app.tick()
