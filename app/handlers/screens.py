@@ -87,6 +87,7 @@ class Screens:
             rows = [[button(('✅ ' if g['enabled'] else '⚙️ ')+g['title'],'a:'+g['id'])]
                     for g in self.db.all('SELECT * FROM groups ORDER BY title')]
             rows += [[button('📊 Statistiques','stats:7'),button('🩺 État du réseau','health')],
+                     [button('🔎 Accès dormants / VIP','engagement')],
                      [button('⚙️ Configuration','configuration')],
                      [button('🔗 Règle invitations','setting:referral_rule'),button('🔓 Débannissement','setting:unban_goal')],
                      [button('💳 Paiements','payments'),button('⚙️ Moyens de paiement','payconfig')],
@@ -110,6 +111,8 @@ class Screens:
                 text+='\nMessage : '+('publié' if published else 'pas encore publié')
                 if not g['enabled']: text+='\nAppuie sur « Activer et publier » pour afficher le portail dans le groupe.'
                 text+='\nLe portail fonctionne même sans groupe de chat.'
+                image_warning=self.db.setting('portal_photo_error:'+g['id'])
+                if image_warning:text+='\n⚠️ '+html.escape(image_warning)
                 error=self.db.setting('portal_error:'+g['id'])
                 if error: text+='\n⚠️ '+html.escape(error)
             elif g['role']=='always': text+='\nOuvert 24 h/24, sous réserve du locker.'

@@ -34,6 +34,7 @@ class Callbacks:
                 self.db.run('UPDATE groups SET weekday=? WHERE id=?',(int(parts[2]),g['id']))
                 return self.show(uid,'a:'+g['id'])
             return
+        if self.engagement_callback(uid,data):return
         if self.rehabilitation_callback(uid,data):return
         if self.replacement_callback(uid,data):return
         if self.trial_callback(uid,data):return
@@ -176,6 +177,8 @@ class Callbacks:
                 if not m.get('photo'): raise ValueError('Envoie une photo Telegram pour le portail.')
                 if len(g['description'].encode('utf-16-le'))//2>800: raise ValueError('Raccourcis d’abord le texte du portail à 800 caractères maximum pour ajouter une image.')
                 self.db.set('portal_photo:'+g['id'],m['photo'][-1]['file_id'])
+                self.db.set('portal_photo_rejected:'+g['id'],'')
+                self.db.set('portal_photo_error:'+g['id'],'')
             elif action=='adnew':
                 if not allows(g['role'],'ads'): return self.show(uid,'a:'+g['id'])
                 hours,sep,body=value.partition('\n')
