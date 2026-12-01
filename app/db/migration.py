@@ -253,6 +253,14 @@ for _table,_columns in {
 MIGRATIONS += (("009_unlock_notifications.sql", "CREATE TABLE IF NOT EXISTS unlock_notifications (uid BIGINT NOT NULL, gid TEXT NOT NULL, base INTEGER NOT NULL, created DOUBLE PRECISION NOT NULL, PRIMARY KEY(uid,gid,base));"),)
 EXPECTED['unlock_notifications']={'columns':[{'name':n,'type':t} for n,t in [('uid','BIGINT'),('gid','TEXT'),('base','INTEGER'),('created','DOUBLE PRECISION')]]}
 
+MIGRATIONS += (("010_engagement.sql", "CREATE TABLE IF NOT EXISTS engagement_runs (id TEXT PRIMARY KEY, actor BIGINT NOT NULL, created DOUBLE PRECISION NOT NULL, status TEXT NOT NULL DEFAULT 'checking', requested DOUBLE PRECISION NOT NULL DEFAULT 0); CREATE TABLE IF NOT EXISTS engagement_targets (run_id TEXT NOT NULL, uid BIGINT NOT NULL, gid TEXT NOT NULL, chat BIGINT NOT NULL, membership TEXT NOT NULL DEFAULT 'pending', checked DOUBLE PRECISION NOT NULL DEFAULT 0, attempts INTEGER NOT NULL DEFAULT 0, due DOUBLE PRECISION NOT NULL DEFAULT 0, detail TEXT NOT NULL DEFAULT '', PRIMARY KEY(run_id,uid,gid)); CREATE TABLE IF NOT EXISTS engagement_recipients (run_id TEXT NOT NULL, uid BIGINT NOT NULL, state TEXT NOT NULL DEFAULT 'ready', due DOUBLE PRECISION NOT NULL DEFAULT 0, PRIMARY KEY(run_id,uid)); CREATE TABLE IF NOT EXISTS engagement_cooldowns (uid BIGINT PRIMARY KEY, last_at DOUBLE PRECISION NOT NULL); CREATE INDEX IF NOT EXISTS engagement_pending ON engagement_targets(run_id,membership,due); CREATE INDEX IF NOT EXISTS engagement_delivery ON engagement_recipients(state,due);"),)
+for _table,_fields in {
+    'engagement_runs':[('id','TEXT'),('actor','BIGINT'),('created','DOUBLE PRECISION'),('status','TEXT'),('requested','DOUBLE PRECISION')],
+    'engagement_targets':[('run_id','TEXT'),('uid','BIGINT'),('gid','TEXT'),('chat','BIGINT'),('membership','TEXT'),('checked','DOUBLE PRECISION'),('attempts','INTEGER'),('due','DOUBLE PRECISION'),('detail','TEXT')],
+    'engagement_recipients':[('run_id','TEXT'),('uid','BIGINT'),('state','TEXT'),('due','DOUBLE PRECISION')],
+    'engagement_cooldowns':[('uid','BIGINT'),('last_at','DOUBLE PRECISION')],
+}.items():EXPECTED[_table]={'columns':[{'name':n,'type':t} for n,t in _fields]}
+
 class SchemaMismatch(RuntimeError):
     pass
 
