@@ -154,6 +154,7 @@ class Callbacks:
 
     def input(self,uid,m,pending):
         if self.launch_gate(uid): return
+        if self.trial_input(uid,m,pending): return
         if self.advertising_input(uid,m,pending): return
         if self.workflow_input(uid,m,pending): return
         if self.welcome_input(uid,m,pending): return

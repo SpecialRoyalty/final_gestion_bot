@@ -116,7 +116,11 @@ class Screens:
                 error=self.db.setting('portal_error:'+g['id'])
                 if error: text+='\n⚠️ '+html.escape(error)
             elif g['role']=='always': text+='\nOuvert 24 h/24, sous réserve du locker.'
-            elif g['role']=='proof': text+='\nVisite de '+str(self.proof_minutes(g))+' minutes, une seule fois par personne.'
+            elif g['role']=='proof':
+                text+='\nVisite de '+str(self.proof_minutes(g))+' minutes, une seule fois par personne.'
+                text+='\nInvitation préalable : '+('ON' if self.db.setting('proof_invite:'+g['id'],'0')=='1' else 'OFF')
+                last=self.db.setting('proof:last:'+g['id'])
+                if last:text+='\nDernier contrôle : '+html.escape(last)
             elif g['role']=='unset': text+='\nChoisis le rôle pour afficher les réglages correspondants.'
             if g['role'] in ('chat','always','vip') and not self.payment_options(g['id']):
                 text+='\n⚠️ Paiement indisponible : configure au moins un tarif et ses coordonnées de réception.'
