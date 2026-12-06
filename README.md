@@ -1,3 +1,29 @@
+## Version 24 — première entrée dans le groupe Preuve
+
+Cas reproduit dans la version précédente : un événement d’entrée réelle dans un groupe de rôle `proof`, sans accès déjà créé par le gestionnaire de demande d’entrée, mettait immédiatement un `banChatMember` en file. Cela touchait notamment une admission directe ou approuvée hors du parcours du bot. La nouvelle version attribue d’abord la première visite autorisée, puis effectue le contrôle d’accès.
+
+La condition d’invitation préalable, si activée, reste obligatoire. Un compte banni du réseau, une visite déjà consommée et expirée, ou un groupe désactivé ne gagnent pas de nouvel accès. Les autres rôles, notamment le VIP payant, continuent d’exiger leur accès habituel.
+
+Les demandes d’entrée dans le groupe Preuve utilisent maintenant une réservation distincte (`proof_admissions`). La réservation ne consomme pas la visite et ne démarre pas son accès. La visite est confirmée à la réussite de l’approbation Telegram ou à l’observation de l’entrée réelle. Si Telegram ne confirme pas l’approbation, une reprise peut vérifier la présence ; une erreur de droits ne brûle plus la visite. La confirmation est transactionnelle et un événement répété n’allonge pas la durée.
+
+Les demandes reçues avant expiration de leur lien sont évaluées à leur date Telegram, même si leur traitement est retardé. Les liens explicitement révoqués restent refusés. Le lien doit appartenir à la bonne personne et au bon groupe. Un ancien paramètre de locker conservé après changement de rôle ne bloque plus l’ouverture d’un groupe Preuve, dont ce réglage ne fait pas partie des options.
+
+### Membres déjà exclus
+
+Dans la fiche du groupe **Preuve → Réadmettre une première visite**, saisir l’identifiant numérique du membre puis confirmer après vérification de son cas. Le bot retire le bannissement de ce seul groupe avec `only_if_banned`, supprime les anciennes exclusions d’admission encore en file et inscrit l’action dans l’audit. Le membre peut ensuite réessayer depuis le bot. La réadmission ne démarre pas le chronomètre : il démarre à l’admission confirmée.
+
+Ce bouton ne réinitialise pas une visite déjà enregistrée comme utilisée, ne contourne pas l’invitation préalable et ne lève pas un bannissement de sécurité du réseau. Les anciens cas déjà marqués « utilisés » nécessitent un examen individuel : l’ancien code ne conservait pas assez de preuves pour annuler automatiquement cette marque sans permettre de secondes visites.
+
+La fiche admin affiche aussi **Invitation préalable : ON/OFF** et le dernier contrôle d’entrée : confirmation, condition non remplie, lien invalide, visite déjà utilisée ou erreur d’approbation.
+
+### Déploiement et validation
+
+Installer la version complète et conserver la base, avec un seul replica. La migration embarquée `011_proof_admissions.sql` ajoute le registre des admissions. Les dix migrations précédentes sont inchangées. Aucun accès de production n’a été modifié ici.
+
+311 tests exécutés : 305 réussis, 6 intégrations PostgreSQL réseau ignorées. Onze scénarios SQL vérifiés séparément sur PostgreSQL 16.2 local. Le bannissement de première entrée a également été reproduit en exécutant l’ancienne version. Les tests Telegram sont simulés : le diagnostic du groupe réel reste nécessaire si un autre refus subsiste.
+
+---
+
 ## Version 23 — diagnostic des accès dormants et relances manuelles
 
 ### Parcours administrateur
