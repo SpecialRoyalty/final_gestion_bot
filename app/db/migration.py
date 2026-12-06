@@ -261,6 +261,9 @@ for _table,_fields in {
     'engagement_cooldowns':[('uid','BIGINT'),('last_at','DOUBLE PRECISION')],
 }.items():EXPECTED[_table]={'columns':[{'name':n,'type':t} for n,t in _fields]}
 
+MIGRATIONS += (("011_proof_admissions.sql", "CREATE TABLE IF NOT EXISTS proof_admissions (uid BIGINT NOT NULL, gid TEXT NOT NULL, chat BIGINT NOT NULL, state TEXT NOT NULL DEFAULT 'pending', created DOUBLE PRECISION NOT NULL, duration INTEGER NOT NULL, PRIMARY KEY(uid,gid));"),)
+EXPECTED['proof_admissions']={'columns':[{'name':n,'type':t} for n,t in [('uid','BIGINT'),('gid','TEXT'),('chat','BIGINT'),('state','TEXT'),('created','DOUBLE PRECISION'),('duration','INTEGER')]]}
+
 class SchemaMismatch(RuntimeError):
     pass
 
