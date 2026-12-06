@@ -298,7 +298,7 @@ class Scheduler:
                 self.session_rules(g,spans,now)
                 should_open=g['role'] in ('always','vip','proof') or bool(active)
                 count=None
-                if should_open and not g['opened'] and g['locker']:
+                if should_open and not g['opened'] and g['locker'] and g['role']!='proof':
                     # Telegram authoritative count, minus bot. No claim that members are active.
                     count=max(0,self.api.call('getChatMemberCount',chat_id=g['chat'])-1)
                     should_open=count>=g['threshold']

@@ -29,17 +29,13 @@ class Moderation:
         if q['from'].get('is_bot'):
             self.api.call('declineChatJoinRequest',chat_id=g['chat'],user_id=uid);return
         link=self.db.one('SELECT * FROM links WHERE url=?',(q.get('invite_link',{}).get('invite_link',''),))
-        allowed=bool(g['enabled'] and link and link['uid']==uid and link_valid(link) and self.entitled(uid,g))
-        if g['role']=='free' and link and link['gid']==g['id'] and link['purpose']=='public_free' and link_valid(link):
+        # A request made before link expiry remains legitimate while queued; revocation still wins.
+        requested=min(time.time(),q.get('date',time.time()))
+        own_link=bool(link and link['gid']==g['id'] and link['uid']==uid and link['purpose']=='access' and link_valid(link,requested))
+        if g['role']=='proof':return self.proof_join_request(q,g,own_link)
+        allowed=bool(g['enabled'] and own_link and self.entitled(uid,g))
+        if g['role']=='free' and link and link['gid']==g['id'] and link['purpose']=='public_free' and link_valid(link,requested):
             allowed=bool(g['enabled'] and self.entitled(uid,g))
-        if g['role']=='proof' and not allowed and link and link['uid']==uid and link_valid(link) and g['enabled'] and not self.user(uid)['banned']:
-            used=self.db.one('SELECT 1 FROM proof_used WHERE uid=? AND gid=?',(uid,g['id']))
-            allowed=not used and self.proof_eligible(uid,g)
-            if allowed:
-                # Reserve once, then give a temporary entitlement; a retry can approve the same request.
-                with self.db.transaction():
-                    self.db.run('INSERT INTO proof_used(uid,gid) VALUES (?,?)',(uid,g['id']))
-                    self.grant(uid,g,'proof',time.time()+self.proof_minutes(g)*60)
         self.api.call('approveChatJoinRequest' if allowed else 'declineChatJoinRequest',chat_id=g['chat'],user_id=uid)
 
     def member(self,q):
@@ -60,10 +56,15 @@ class Moderation:
         self.metric('join' if present else 'leave',uid,g['id'],key=f'member:{g["id"]}:{uid}:{q.get("date",time.time())}:{present}')
         self.user(uid)
         if present:
+            if g['role']=='proof' and q['new_chat_member']['status'] not in ('administrator','creator'):
+                self.confirm_proof_entry(uid,g,q.get('date',time.time()),direct=True)
             self.db.run('INSERT INTO members(uid,gid,joined,media) VALUES (?,?,?,?) ON CONFLICT(uid,gid) DO UPDATE SET present=1,joined=excluded.joined,media=excluded.media,warned=0',
                         (uid,g['id'],time.time(),time.time()))
             if q['new_chat_member']['status'] in ('administrator','creator'): return
             if not self.entitled(uid,g):
+                if g['role']=='proof':
+                    reason='Compte interdit.' if self.user(uid)['banned'] or self.user(uid)['permanent'] else ('Invitation préalable non validée.' if not self.proof_eligible(uid,g) else 'Visite déjà utilisée ou accès expiré.')
+                    self.db.set('proof:last:'+g['id'],str(uid)+' · Entrée refusée : '+reason)
                 self.enqueue('banChatMember',dict(chat_id=g['chat'],user_id=uid,_admission=g['id'])); return
             if g['role']=='portal':
                 link=self.db.one('SELECT * FROM links WHERE url=? AND purpose=?',
